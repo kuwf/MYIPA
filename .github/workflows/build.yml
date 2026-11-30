@@ -15,6 +15,12 @@ jobs:
           xcodebuild -version
       - run: npm install
       - run: npx cap add ios
+      - name: Show app data folder in the Files app
+        continue-on-error: true
+        run: |
+          P=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :UIFileSharingEnabled bool true" "$P" || true
+          /usr/libexec/PlistBuddy -c "Add :LSSupportsOpeningDocumentsInPlace bool true" "$P" || true
       - name: App icon
         continue-on-error: true
         run: |
