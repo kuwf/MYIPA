@@ -129,6 +129,11 @@ input,select,textarea,.md input,.md select,.md textarea{font-size:max(16px,calc(
 .accrow{display:flex;align-items:center;gap:8px;width:100%;text-align:start;background:var(--card);border-radius:14px;padding:10px 12px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .accrow .n{flex:1;min-width:0;white-space:normal}.accrow .mid{font-size:calc(13px*var(--fs,1));text-align:end;line-height:1.5}
 .bar2 button{font-size:calc(11px*var(--fs,1))}
+.seg{display:flex;background:var(--card);border-radius:12px;padding:3px;margin:0 0 10px;box-shadow:0 1px 2px rgba(0,0,0,.07)}.seg button{flex:1;padding:8px;border-radius:10px;font-size:calc(13.5px*var(--fs,1));color:var(--mu)}.seg button.on{background:var(--ac);color:#fff;font-weight:700}
+.sbar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--bg);margin:6px 0}.sbar i{display:block;height:100%}.sbar i.g{background:#3f9d5a}.sbar i.r{background:#e07b72}
+.accdue{display:flex;flex-direction:column;gap:2px;border-radius:16px;padding:14px 16px;margin:0 0 12px}.accdue span{font-weight:700}.accdue b{font-size:calc(28px*var(--fs,1))}.accdue small{font-size:calc(12.5px*var(--fs,1));opacity:.85}
+.accdue.bad{background:var(--no);color:var(--not)}.accdue.good{background:var(--ok);color:var(--okt)}
+details.how{background:var(--card);border-radius:14px;padding:10px 14px;margin-bottom:6px;font-size:calc(14px*var(--fs,1))}details.how summary{font-weight:700;color:var(--ac)}details.how p{line-height:1.9;color:var(--mu);margin:8px 0 2px}
 </style>
 </head>
 <body>
@@ -172,7 +177,7 @@ const $=id=>document.getElementById(id);
 const R3=x=>Math.round(x*1000)/1000;
 const fd=d=>{const t=new Date(d+'T12:00:00');return t.getDate()+' '+MN[t.getMonth()]+' '+t.getFullYear()};
 const snap=l=>{lsSet('tt-prev',JSON.stringify(S));takeSnap(l||'قبل حذف')};
-const VER='2.2';
+const VER='2.3';
 const p2=n=>String(n).padStart(2,'0');
 const monthEnd=off=>{const n=new Date(),d=new Date(n.getFullYear(),n.getMonth()+off+1,0);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
 const mu=(c,d)=>(c.mult&&+c.mult[d])||1;
@@ -187,9 +192,9 @@ function alloc(c,s,end,exp){
   if(a!=='p'&&!(exp&&!a&&d>=td))return null;
   const cost=priceOf(c,s,d)*mu(c,d),flag=!!c.paid[d+'|'+s.id];return{d,cost,flag,cov:0,rem:flag?0:cost,exp:a!=='p',pdate:''}}).filter(Boolean);
  const pool=[];
- (s.adj||[]).filter(x=>x.date<=end).forEach(x=>{if(x.amt<0)pool.push({left:-x.amt,date:x.date,disc:true});else rows.push({d:x.date,cost:x.amt,flag:false,cov:0,rem:x.amt,exp:false,adj:true,lab:x.label||'رسوم',id:x.id,carry:!!x.carry,pdate:''})});
+ (s.adj||[]).filter(x=>x.date<=end).forEach(x=>{if(x.amt<0)pool.push({left:-x.amt,date:x.date,disc:true,carry:!!x.carry});else rows.push({d:x.date,cost:x.amt,flag:false,cov:0,rem:x.amt,exp:false,adj:true,lab:x.label||'رسوم',id:x.id,carry:!!x.carry,pdate:''})});
  rows.sort((a,b)=>a.d.localeCompare(b.d));
- const cover=(en,lim)=>{rows.forEach(r=>{if(en.left<=0||r.flag||r.rem<=0)return;if(lim&&r.d>lim)return;const u=Math.min(en.left,r.rem);r.cov=R3(r.cov+u);r.rem=R3(r.rem-u);en.left=R3(en.left-u);if(!en.disc)r.pdate=en.date||r.pdate||''})};
+ const cover=(en,lim)=>{rows.forEach(r=>{if(en.left<=0||r.flag||r.rem<=0)return;if(lim&&r.d>lim)return;const u=Math.min(en.left,r.rem);r.cov=R3(r.cov+u);r.rem=R3(r.rem-u);en.left=R3(en.left-u);if(!en.disc)r.pdate=en.date||r.pdate||'';if(en.disc&&en.carry)r.moved=true})};
  (s.pays||[]).filter(p=>+p.amt>0).slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).forEach(p=>{const en={left:+p.amt,date:p.date||''};cover(en,p.upto||'');if(en.left>0)pool.push(en)});
  pool.sort((a,b)=>(a.date||'').localeCompare(b.date||'')).forEach(en=>cover(en,''));
  return{rows,adv:R3(pool.reduce((a,e)=>a+e.left,0)),due:R3(rows.reduce((a,r)=>a+r.rem,0))};
@@ -309,7 +314,7 @@ function invoice(c,s){
   const showPays=o.kind==='rec'||o.showPay;
   const pays=showPays?payEvents(c,s).filter(e=>e.date?(e.date>=start&&e.date<=end):o.per==='all'):[];
   const two=d=>mu(c,d)!==1,dur=d=>dl(mu(c,d)),dtl=r=>fd(r.d)+(r.adj?' · '+r.lab:'');
-  const st=r=>r.exp?'متوقعة':(r.flag||r.rem===0)?'مدفوع':r.cov>0?'جزئي (متبقي '+r.rem+')':'غير مدفوع';
+  const st=r=>r.exp?'متوقعة':r.moved?'منقول لفصل جديد':(r.flag||r.rem===0)?'مدفوع':r.cov>0?'جزئي (متبقي '+r.rem+')':'غير مدفوع';
   const pdt=r=>r.flag&&c.pd&&c.pd[r.d+'|'+s.id]?fd(c.pd[r.d+'|'+s.id]):(r.pdate?fd(r.pdate):'—');
   const showPd=pr.some(r=>pdt(r)!=='—');
   const payLine=e=>(e.date?fd(e.date):'بدون تاريخ')+' — '+money(e.amt)+(e.n?' (عن '+e.n+' حصة)':'')+(e.upto?' — تغطي حتى '+fd(e.upto):'')+(e.note?' ('+e.note+')':'');
@@ -391,7 +396,7 @@ function histModal(c,s){
  let np=0,nab=0,tot=0;al.rows.forEach(r=>{tot=R3(tot+r.cost);if(!r.adj)np++});c.dates.forEach(d=>{if(c.att[d+'|'+s.id]==='a'&&!(c.status&&c.status[d]==='x'))nab++});
  const paid=R3(tot-al.due);
  const badge=i=>{if(i.x)return'<span class="pst gray">ملغاة — لا تُحسب</span>';if(i.a==='a')return'<span class="pst gray">غائب — لا يُحسب</span>';const r=i.r;if(!r)return'<span class="pst gray">—</span>';
-  if(r.flag||r.rem===0)return'<span class="pst ok">✅ مدفوع'+((r.flag?i.pd:r.pdate)?' · '+fd(r.flag?i.pd:r.pdate):'')+'</span>';if(r.cov>0)return'<span class="pst warn">◐ جزئي · متبقي '+r.rem+'</span>';return'<span class="pst no">⏳ غير مدفوع</span>'};
+  if(r.moved)return'<span class="pst gray">↪ منقول لفصل جديد</span>';if(r.flag||r.rem===0)return'<span class="pst ok">✅ مدفوع'+((r.flag?i.pd:r.pdate)?' · '+fd(r.flag?i.pd:r.pdate):'')+'</span>';if(r.cov>0)return'<span class="pst warn">◐ جزئي · متبقي '+r.rem+'</span>';return'<span class="pst no">⏳ غير مدفوع</span>'};
  let cur='',h='';
  items.forEach(i=>{const m=i.d.slice(0,7);if(m!==cur&&!i.d.startsWith('0000')){cur=m;h+='<div class="mh">'+MN[+m.slice(5)-1]+' '+m.slice(0,4)+'</div>'}
   if(i.t==='p')h+='<div class="r"><span class="n">💰 دفعة · '+(i.d.startsWith('0000')?'بدون تاريخ':fd(i.d))+(i.p.upto?' · تغطي حتى '+fd(i.p.upto):'')+(i.p.note?' · '+esc(i.p.note):'')+'</span><b class="fine">+'+i.p.amt+' ر.ع</b></div>';
@@ -441,42 +446,54 @@ function rngBounds(rng){const td=today(),cm=td.slice(0,7);
  if(rng==='term'){let mn='9999';TC().forEach(c=>c.dates.forEach(d=>{if(d<mn)mn=d}));return{s:mn==='9999'?'0000-00-00':mn,e:'9999-12-31',label:'هذا الفصل'}}
  if(rng.startsWith('from:')){const m=rng.slice(5);return{s:m+'-01',e:'9999-12-31',label:'من '+MN[+m.slice(5)-1]+' '+m.slice(0,4)}}
  return{s:'0000-00-00',e:'9999-12-31',label:'كل الفترة'}}
+// One place for every accounting number. Identities that always hold:
+//   val = paid + unpaid   (value of attended sessions in the range)
+//   recv = every payment dated in the range (undated old payments count only in "all time")
 function calcRange(classes,start,end){
- const R={recv:0,val:0,att:0,abs:0,sess:0,out:0,byM:{},rows:[],first:''};
- const add=(m,k,v)=>{const o=R.byM[m]=R.byM[m]||{val:0,recv:0,att:0,abs:0};o[k]=R3(o[k]+v)};
+ const R={recv:0,val:0,unpaid:0,att:0,abs:0,sess:0,out:0,adv:0,byM:{},rows:[],first:''};
+ const M=m=>R.byM[m]=R.byM[m]||{val:0,unpaid:0,recv:0,att:0,abs:0,sess:0};
+ const allTime=start==='0000-00-00'&&end==='9999-12-31';
  classes.forEach(c=>{
-  c.dates.forEach(d=>{if(d<start||d>end||(c.status&&c.status[d]==='x'))return;if(c.students.some(s=>c.att[d+'|'+s.id]==='p'))R.sess++});
+  c.dates.forEach(d=>{if(d<start||d>end||(c.status&&c.status[d]==='x'))return;if(c.students.some(s=>c.att[d+'|'+s.id]==='p')){R.sess++;M(d.slice(0,7)).sess++}});
   c.students.forEach(s=>{
-   const a=alloc(c,s,'9999-12-31');let v=0,k=0,ab=0,rc=0;
-   a.rows.forEach(r=>{if(r.d<start||r.d>end||r.carry)return;v=R3(v+r.cost);add(r.d.slice(0,7),'val',r.cost);if(!r.adj){k++;add(r.d.slice(0,7),'att',1)}});
-   (s.adj||[]).forEach(x=>{if(x.amt<0&&!x.carry&&x.date>=start&&x.date<=end){v=R3(v+x.amt);add(x.date.slice(0,7),'val',x.amt)}});
-   c.dates.forEach(d=>{if(d<start||d>end||(c.status&&c.status[d]==='x'))return;if(c.att[d+'|'+s.id]==='a'){ab++;add(d.slice(0,7),'abs',1)}});
-   payEvents(c,s).forEach(e=>{if(e.date&&e.date>=start&&e.date<=end){rc=R3(rc+e.amt);add(e.date.slice(0,7),'recv',e.amt);if(!R.first||e.date<R.first)R.first=e.date}});
-   R.recv=R3(R.recv+rc);R.val=R3(R.val+v);R.att+=k;R.abs+=ab;R.out=R3(R.out+a.due);
-   if(k||ab||rc||a.due)R.rows.push({c,s,k,ab,v,rc,due:a.due});
+   const a=alloc(c,s,'9999-12-31');let v=0,un=0,k=0,ab=0,rc=0;
+   a.rows.forEach(r=>{if(r.d<start||r.d>end||r.carry)return;const o=M(r.d.slice(0,7));v=R3(v+r.cost);un=R3(un+r.rem);o.val=R3(o.val+r.cost);o.unpaid=R3(o.unpaid+r.rem);if(!r.adj){k++;o.att++}});
+   c.dates.forEach(d=>{if(d<start||d>end||(c.status&&c.status[d]==='x'))return;if(c.att[d+'|'+s.id]==='a'){ab++;M(d.slice(0,7)).abs++}});
+   payEvents(c,s).forEach(e=>{if(e.date){if(e.date>=start&&e.date<=end){rc=R3(rc+e.amt);const o=M(e.date.slice(0,7));o.recv=R3(o.recv+e.amt);if(!R.first||e.date<R.first)R.first=e.date}}else if(allTime)rc=R3(rc+e.amt)});
+   R.recv=R3(R.recv+rc);R.val=R3(R.val+v);R.unpaid=R3(R.unpaid+un);R.att+=k;R.abs+=ab;R.out=R3(R.out+a.due);R.adv=R3(R.adv+a.adv);
+   if(k||ab||rc||a.due||a.adv)R.rows.push({c,s,k,ab,v,un,rc,due:a.due,adv:a.adv});
   })});
+ R.paid=R3(R.val-R.unpaid);
  return R}
-function accCtx(){const rng=S.accRng||'m',all=S.accScope==='all',classes=all?S.classes:TC(),bd=rngBounds(rng);
+function accCtx(){const rng=S.accRng||'m',all=S.accScope==='all'&&rng!=='term',classes=all?S.classes:TC(),bd=rngBounds(rng);
  return{rng,all,classes,bd,R:calcRange(classes,bd.s,bd.e),T0:calcRange(classes,'0000-00-00','9999-12-31')}}
+const pctOf=(a,b)=>b>0?Math.max(0,Math.min(100,Math.round(a/b*100))):0;
+const sbar=(paid,val)=>{const g=pctOf(paid,val);return'<div class="sbar"><i class="g" style="width:'+g+'%"></i><i class="r" style="width:'+(val>0?100-g:0)+'%"></i></div>'};
 function accView(){
- const {rng,all,classes,bd,R,T0}=accCtx();
- const months=[...new Set(classes.flatMap(c=>c.dates.map(d=>d.slice(0,7))))].sort().reverse();
- const ms=Object.keys(R.byM).sort().slice(-12),mx=Math.max(1,...ms.map(m=>Math.max(R.byM[m].val,R.byM[m].recv)));
+ const {rng,all,bd,R,T0}=accCtx();
+ const months=[...new Set((all?S.classes:TC()).flatMap(c=>c.dates.map(d=>d.slice(0,7))))].sort().reverse();
+ const ms=Object.keys(R.byM).sort().reverse().slice(0,12);
  const chips=RNG.map(x=>'<button class="'+(rng===x[0]?'on':'')+'" data-a="accrng" data-r="'+x[0]+'">'+x[1]+'</button>').join('')+'<select class="mf" data-rf="1" aria-label="من شهر"><option value="">من شهر…</option>'+months.map(m=>'<option value="'+m+'"'+(rng==='from:'+m?' selected':'')+'>'+MN[+m.slice(5)-1]+' '+m.slice(0,4)+'</option>').join('')+'</select>';
- const bars=ms.length?'<div class="mbars">'+ms.map(m=>{const o=R.byM[m];return'<div class="mg"><b>'+o.recv+'</b><div class="pair"><i class="b1" style="height:'+Math.round(o.val/mx*100)+'%"></i><i class="b2" style="height:'+Math.round(o.recv/mx*100)+'%"></i></div><span>'+MN[+m.slice(5)-1]+'</span></div>'}).join('')+'</div><div class="lg"><i class="b1"></i> قيمة الحصص <i class="b2"></i> المقبوض</div>':'<p class="empty" style="padding:14px">لا توجد بيانات في هذه الفترة.</p>';
- return'<div class="chs accchips">'+chips+'</div><div class="chs accchips"><button class="'+(!all?'on':'')+'" data-a="accscope" data-r="term">الفصل الحالي</button><button class="'+(all?'on':'')+'" data-a="accscope" data-r="all">كل الفصول</button></div>'
- +'<section class="accbig"><span>إجمالي ما حصّلته منذ البداية</span><b>'+T0.recv+' ر.ع</b><small>'+(T0.first?'منذ '+fd(T0.first)+' · ':'')+T0.att+' حصة حضرها الطلاب</small></section>'
- +'<p class="tag sec">'+bd.label+(all?' · كل الفصول':'')+'</p><div class="kpis"><div class="kp g"><span>المقبوض</span><b>'+R.recv+' ر.ع</b></div><div class="kp"><span>قيمة الحصص</span><b>'+R.val+' ر.ع</b></div><div class="kp r"><span>المستحق الآن على الطلاب</span><b>'+R.out+' ر.ع</b></div><div class="kp"><span>الحضور</span><b>'+R.att+' <small>غاب '+R.abs+'</small></b></div></div>'
- +'<section class="card"><div class="ch"><b>شهريًا</b></div>'+bars+'</section>'
- +'<p class="tag sec">الطلاب (اضغط على أي طالب لتقرير حضوره)</p>'+(R.rows.length?R.rows.map(x=>'<button class="accrow" data-a="attx" data-c="'+x.c.id+'" data-s="'+x.s.id+'"><span class="n">'+av(x.s.name)+' <b>'+esc(x.s.name)+'</b>'+(all?'<br><small class="tag">'+esc(x.c.name)+'</small>':'')+'</span><span class="mid">حضر '+x.k+' · غاب '+x.ab+'<br><small class="tag">القيمة '+x.v+' · المقبوض '+x.rc+'</small></span><b class="'+(x.due?'due':'fine')+'">'+(x.due?x.due+' ر.ع':'✓')+'</b></button>').join(''):'<p class="empty" style="padding:14px">لا توجد بيانات.</p>')
+ const rows=R.rows.slice().sort((x,y)=>y.due-x.due||x.s.name.localeCompare(y.s.name));
+ return'<div class="chs accchips">'+chips+'</div>'
+ +'<div class="seg"><button class="'+(!all?'on':'')+'" data-a="accscope" data-r="term">الفصل الحالي</button><button class="'+(all?'on':'')+'" data-a="accscope" data-r="all">كل الفصول</button></div>'
+ +'<section class="accbig"><span>💰 كل ما استلمته من الطلاب</span><b>'+T0.recv+' ر.ع</b><small>'+(T0.first?'منذ '+fd(T0.first)+' · ':'')+(all?'كل الفصول':'الفصل الحالي')+'</small></section>'
+ +'<p class="tag sec">خلال: '+bd.label+'</p>'
+ +'<section class="card"><div class="ch"><b>📚 ثمن الحصص التي حضروها</b><b>'+R.val+' ر.ع</b></div>'+sbar(R.paid,R.val)+'<div class="stat"><span class="fine">✅ مدفوع <b>'+R.paid+'</b></span><span class="due">⏳ لم يُدفع <b>'+R.unpaid+'</b></span></div><p class="tag" style="margin:0 0 6px">الحصص التي غاب عنها الطالب لا تدخل في الثمن.</p></section>'
+ +'<div class="kpis"><div class="kp g"><span>💰 استلمتُ في هذه الفترة</span><b>'+R.recv+' ر.ع</b></div><div class="kp"><span>📅 الحصص</span><b>'+R.sess+' <small>حضور '+R.att+' · غياب '+R.abs+'</small></b></div></div>'
+ +'<section class="accdue '+(T0.out>0?'bad':'good')+'"><span>'+(T0.out>0?'⏳ المتبقي على الطلاب الآن':'✅ لا يوجد متبقٍ على أحد')+'</span>'+(T0.out>0?'<b>'+T0.out+' ر.ع</b>':'')+'<small>يشمل كل الحصص غير المدفوعة منذ البداية'+(T0.adv>0?' · ومدفوع زيادة لديك '+T0.adv+' ر.ع':'')+'</small></section>'
+ +'<details class="how"><summary>كيف تُحسب هذه الأرقام؟</summary><p><b>ثمن الحصص:</b> الحصص التي حضرها الطالب فقط، حسب تاريخ الحصة (الغياب لا يُحسب).<br><b>مدفوع / لم يُدفع:</b> ما غطّته الدفعات من هذه الحصص وما بقي منها.<br><b>استلمتُ:</b> كل دفعة حسب تاريخ استلامها. وقد تختلف عن «مدفوع» لأن بعض الدفعات تخص شهورًا سابقة أو تكون مدفوعة مقدّمًا.<br><b>المتبقي الآن:</b> مجموع الحصص غير المدفوعة منذ البداية، ولا يتأثر باختيار الفترة.</p></details>'
+ +'<p class="tag sec">شهريًا</p>'+(ms.length?ms.map(m=>{const o=R.byM[m],pd=R3(o.val-o.unpaid);return'<section class="card"><div class="ch"><b>'+MN[+m.slice(5)-1]+' '+m.slice(0,4)+'</b><span class="tag">حضور '+o.att+(o.abs?' · غياب '+o.abs:'')+'</span></div>'+sbar(pd,o.val)+'<div class="stat"><span>الثمن <b>'+o.val+'</b></span><span class="fine">مدفوع <b>'+pd+'</b></span><span class="'+(o.unpaid?'due':'')+'">لم يُدفع <b>'+o.unpaid+'</b></span></div><div class="tag" style="padding-bottom:6px">💰 استلمتُ في هذا الشهر: '+o.recv+' ر.ع'+(o.recv>pd?'<br>ℹ️ جزء منها غطّى حصصًا من شهور أخرى':'')+'</div></section>'}).join(''):'<p class="empty" style="padding:14px">لا توجد بيانات في هذه الفترة.</p>')
+ +'<p class="tag sec">الطلاب — اضغط على أي طالب لتقرير حضوره</p>'+(rows.length?rows.map(x=>'<button class="accrow" data-a="attx" data-c="'+x.c.id+'" data-s="'+x.s.id+'"><span class="n">'+av(x.s.name)+' <b>'+esc(x.s.name)+'</b>'+(all?'<br><small class="tag">'+esc(x.c.name)+'</small>':'')+'</span><span class="mid">حضر '+x.k+' · غاب '+x.ab+'<br><small class="tag">ثمن '+x.v+' · مدفوع '+R3(x.v-x.un)+'</small></span><b class="'+(x.due?'due':'fine')+'">'+(x.due?'باقي '+x.due:'✓ مسدّد')+'</b></button>').join(''):'<p class="empty" style="padding:14px">لا توجد بيانات.</p>')
  +'<div class="tb" style="margin-top:12px"><button class="btn" data-a="accimg">📷 صورة / PDF للتقرير</button></div>';
 }
 async function accImage(){const {all,bd,R,T0}=accCtx(),owner=S.owner||'خالد البادي';
- const ms=Object.keys(R.byM).sort().slice(-12);
- const cv=drawDoc({owner,title:'تقرير الحسابات',sub:[bd.label+(all?' · كل الفصول':' · '+(curTerm()?curTerm().name:'')),'إجمالي ما حُصِّل منذ البداية: '+T0.recv+' ر.ع'+(T0.first?' (منذ '+fd(T0.first)+')':'')],blocks:[
-  {type:'kv',rows:[['المقبوض',R.recv+' ر.ع',1,'#1f8a58'],['قيمة الحصص',R.val+' ر.ع'],['الحضور',R.att+' (غاب '+R.abs+')'],['المستحق الآن على الطلاب',R.out+' ر.ع',1,R.out?'#c0392b':'#1f8a58']]},
-  ...(ms.length?[{type:'h',t:'شهريًا'},{type:'bars',items:ms.map(m=>({label:MN[+m.slice(5)-1],a:R.byM[m].val,b:R.byM[m].recv})),ta:'قيمة الحصص',tb:'المقبوض'}]:[]),
-  ...(R.rows.length?[{type:'h',t:'الطلاب'},{type:'table',cols:[{t:'الطالب',x:840,al:'right'},{t:'حضر',x:560,al:'center'},{t:'غاب',x:480,al:'center'},{t:'القيمة',x:380,al:'center'},{t:'المقبوض',x:270,al:'center'},{t:'المستحق',x:130,al:'center'}],rows:R.rows.map(x=>({c:[x.s.name+(all?' · '+x.c.name:''),x.k,x.ab,x.v,x.rc,x.due],bg:x.due?'#fdeaea':'#e3f5ea'}))}]:[])]});
+ const ms=Object.keys(R.byM).sort().reverse().slice(0,12);
+ const cv=drawDoc({owner,title:'تقرير الحسابات',sub:[bd.label+(all?' · كل الفصول':' · '+(curTerm()?curTerm().name:'')),'كل ما استلمته منذ البداية: '+T0.recv+' ر.ع'+(T0.first?' (منذ '+fd(T0.first)+')':'')],blocks:[
+  {type:'kv',rows:[['ثمن الحصص التي حضروها',R.val+' ر.ع'],['مدفوع',R.paid+' ر.ع',0,'#1f8a58'],['لم يُدفع',R.unpaid+' ر.ع',0,R.unpaid?'#c0392b':'#12202b'],['استلمتُ في هذه الفترة',R.recv+' ر.ع',1,'#1f8a58'],['الحصص',R.sess+' (حضور '+R.att+' · غياب '+R.abs+')'],['المتبقي على الطلاب الآن',T0.out+' ر.ع',1,T0.out?'#c0392b':'#1f8a58']]},
+  ...(ms.length?[{type:'h',t:'شهريًا'},{type:'table',cols:[{t:'الشهر',x:840,al:'right'},{t:'حضور',x:600,al:'center'},{t:'الثمن',x:490,al:'center'},{t:'مدفوع',x:380,al:'center'},{t:'لم يُدفع',x:270,al:'center'},{t:'استلمتُ',x:150,al:'center'}],rows:ms.map(m=>{const o=R.byM[m];return{c:[MN[+m.slice(5)-1]+' '+m.slice(0,4),o.att,o.val,R3(o.val-o.unpaid),o.unpaid,o.recv],bg:o.unpaid?'#fdeaea':'#e3f5ea'}})}]:[]),
+  ...(R.rows.length?[{type:'h',t:'الطلاب'},{type:'table',cols:[{t:'الطالب',x:840,al:'right'},{t:'حضر',x:590,al:'center'},{t:'غاب',x:520,al:'center'},{t:'الثمن',x:420,al:'center'},{t:'مدفوع',x:320,al:'center'},{t:'باقي الآن',x:170,al:'center'}],rows:R.rows.slice().sort((x,y)=>y.due-x.due).map(x=>({c:[x.s.name+(all?' · '+x.c.name:''),x.k,x.ab,x.v,R3(x.v-x.un),x.due],bg:x.due?'#fdeaea':'#e3f5ea'}))}]:[]),
+  {type:'notes',lines:['الحصص التي غاب عنها الطالب لا تدخل في الثمن.','«استلمتُ» حسب تاريخ الدفعة، وقد تخص شهورًا سابقة.']}]});
  if(cv)await outImage(cv,'accounts-'+today()+'.png')}
 // ---------- snapshots ----------
 function takeSnap(label){try{const L=JSON.parse(lsGet('tt-snaps')||'[]'),j=JSON.stringify(S);if(L.length&&L[L.length-1].j===j)return;L.push({ts:Date.now(),label:label||'تلقائية',j});while(L.length>10)L.shift();lsSet('tt-snaps',JSON.stringify(L))}catch(e){}}
@@ -556,7 +573,7 @@ function famModal(fk){
  const mem=famMembers(fk);if(!mem.length)return;
  const owner=S.owner||'خالد البادي',fam=mem[0].s.fam.trim(),money=v=>v+' ر.ع';
  let cur=null;
- const stl=r=>r.exp?'متوقعة':(r.flag||r.rem===0)?'مدفوع':r.cov>0?'جزئي (متبقي '+r.rem+')':'غير مدفوع';
+ const stl=r=>r.exp?'متوقعة':r.moved?'منقول لفصل جديد':(r.flag||r.rem===0)?'مدفوع':r.cov>0?'جزئي (متبقي '+r.rem+')':'غير مدفوع';
  const build=exp=>{
   const parts=mem.map(m=>Object.assign({m},unpaidOf(m.c,m.s,exp)));
   const tot=R3(parts.reduce((x,p)=>x+p.due,0)),adv=R3(parts.reduce((x,p)=>x+p.adv,0));
@@ -609,7 +626,7 @@ function newTermModal(){const names=['الفصل الأول','الفصل الث�
   const nt={id:uid(),name};S.terms.push(nt);
   if(copy){oldClasses.forEach(c=>{const nc={id:uid(),name:c.name,term:nt.id,students:[],dates:[],att:{},paid:{},pd:{},pr:{},mult:{},notes:{},status:{}};
    c.students.filter(s=>!s.arch&&!s.temp).forEach(s=>{const ns={id:s.id,name:s.name,type:s.type||'s',price:s.price,phone:s.phone||'',fam:s.fam||'',pays:[],adj:[]};
-    if(carry){const a=alloc(c,s,'9999-12-31'),lab='رصيد مرحّل من '+old.name;if(a.due>0)ns.adj.push({id:uid(),amt:a.due,label:lab,carry:true,date:start});else if(a.adv>0)ns.adj.push({id:uid(),amt:-a.adv,label:lab,carry:true,date:start})}
+    if(carry){const a=alloc(c,s,'9999-12-31'),lab='رصيد مرحّل من '+old.name,out='منقول إلى '+name;s.adj=s.adj||[];if(a.due>0){ns.adj.push({id:uid(),amt:a.due,label:lab,carry:true,date:start});s.adj.push({id:uid(),amt:-a.due,label:out,carry:true,date:today()})}else if(a.adv>0){ns.adj.push({id:uid(),amt:-a.adv,label:lab,carry:true,date:start});s.adj.push({id:uid(),amt:a.adv,label:out,carry:true,date:today()})}}
     nc.students.push(ns)});S.classes.push(nc)})}
   S.term=nt.id;S.month='all';lim=30;const tc=TC();S.cur=tc[0]?tc[0].id:null;view='sessions';fresh=true;save();render()}},{t:'إلغاء',c:'alt'}]);}
 let lim=30;
@@ -621,7 +638,7 @@ function sess(c,ds){
  const al={};c.students.forEach(s=>{al[s.id]={};alloc(c,s,'9999-12-31').rows.forEach(r=>{if(!r.adj)al[s.id][r.d]=r})});
  return ds.map(d=>{const mm=mu(c,d),nt=c.notes&&c.notes[d],sv=c.status&&c.status[d];
   const rows=act.filter(s=>!s.temp||c.att[d+'|'+s.id]||c.paid[d+'|'+s.id]).map(s=>{const a=c.att[d+'|'+s.id],p=c.paid[d+'|'+s.id],amt=priceOf(c,s,d)*mm,r=al[s.id][d];
-   let lab=amt+' ر.ع',on=false;if(p){lab='مدفوع ✓';on=true}else if(r&&r.rem===0){lab='مدفوع ✓';on=true}else if(r&&r.cov>0)lab='متبقي '+r.rem;if(sv==='x'){lab='—';on=false}
+   let lab=amt+' ر.ع',on=false;if(p){lab='مدفوع ✓';on=true}else if(r&&r.moved){lab='منقول ↪'}else if(r&&r.rem===0){lab='مدفوع ✓';on=true}else if(r&&r.cov>0)lab='متبقي '+r.rem;if(sv==='x'){lab='—';on=false}
    return`<div class="r">${av(s.name)}<span class="n">${esc(s.name)}${s.temp?' <i class="bd">مؤقت</i>':''}</span><button class="st ${a||''}" data-a="att" data-d="${d}" data-s="${s.id}">${a==='p'?'حاضر':a==='a'?'غائب':'—'}</button><button class="pay ${on?'on':''}" data-a="pay" data-d="${d}" data-s="${s.id}">${lab}</button></div>`}).join('');
   return`<section class="card ${sv==='x'?'off':''} ${d===today()?'tod':''}" data-day="${d}"><div class="ch"><span class="nm">${fmt(d)}</span><span class="bds">${mm!==1?`<i class="bd">${dl(mm)}</i>`:''}${sv?`<i class="bd ${sv}">${sv==='x'?'ملغاة':'تعويضية'}</i>`:''}</span><span class="sp">${sv==='x'?'':`<button class="x all" data-a="allp" data-d="${d}">✓ الجميع</button>`}<button class="x" data-a="dmenu" data-d="${d}" aria-label="خيارات الحصة">⋯</button></span></div>${nt?`<div class="nt">📝 ${esc(nt)}</div>`:''}${rows}</section>`}).join('');
 }
