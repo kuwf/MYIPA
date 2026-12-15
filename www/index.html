@@ -181,7 +181,7 @@ function csvText(){
   (s.adj||[]).forEach(x=>{if(x.amt<0)rows.push([tn(c),c.name,s.name,'خصم',x.date,'','',0,-x.amt,0,x.label||'خصم',x.date,'']);else{const r=al.rows.find(y=>y.adj&&y.id===x.id);rows.push([tn(c),c.name,s.name,'رسوم',x.date,'','',x.amt,r?R3(x.amt-r.rem):0,r?r.rem:x.amt,(x.label||'رسوم')+(r&&r.rem===0?' — مدفوع':r&&r.cov>0?' — جزئي':' — غير مدفوع'),'',''])}});
  }));
  return'\ufeff'+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n')}
-async function shareBlob(name,txt,type){const f=new File([txt],name,{type});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}}else{const u=URL.createObjectURL(new Blob([txt],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}}
+async function shareBlob(name,txt,type){const f=new File([txt],name,{type});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}}else{try{const u=URL.createObjectURL(new Blob([txt],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}catch(e){alert('تعذّر إنشاء الملف على هذا الجهاز')}}}
 function bk(){if(!S.classes.length)return'';const t=+lsGet('tt-lb')||0,days=(Date.now()-t)/864e5;if(t&&days<7)return'';return`<div class="warn">${t?'مضى على آخر نسخة احتياطية '+Math.floor(days)+' أيام.':'لم تأخذ نسخة احتياطية بعد.'} <button class="btn" data-a="export">صدّر الآن</button></div>`}
 const uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -204,7 +204,7 @@ const $=id=>document.getElementById(id);
 const R3=x=>Math.round(x*1000)/1000;
 const fd=d=>{const t=new Date(d+'T12:00:00');return t.getDate()+' '+MN[t.getMonth()]+' '+t.getFullYear()};
 const snap=l=>{lsSet('tt-prev',JSON.stringify(S));takeSnap(l||'قبل حذف')};
-const VER='2.6';
+const VER='2.7';
 const p2=n=>String(n).padStart(2,'0');
 const monthEnd=off=>{const n=new Date(),d=new Date(n.getFullYear(),n.getMonth()+off+1,0);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
 const mu=(c,d)=>(c.mult&&+c.mult[d])||1;
@@ -312,9 +312,9 @@ function wa(s,txt){let p=(s.phone||'').replace(/\D/g,'');if(!p){alert('أضف ر
 function summ(c){const all=!S.month||S.month==='all',start=all?'0000-00-00':S.month+'-01',end=all?'9999-12-31':S.month+'-31';let tot=0,rem=0,prev=0,adv=0;c.students.forEach(s=>{const a=alloc(c,s,end);a.rows.forEach(r=>{if(r.d>=start){tot+=r.cost;rem+=r.rem}else prev+=r.rem});adv+=a.adv});
  const label=all?'كل الفترة':MN[+S.month.slice(5)-1]+' '+S.month.slice(0,4);
  return`<section class="card sumcard"><div class="ch"><b>ملخص ${label}</b></div><div class="stat"><span>الإجمالي <b>${R3(tot)}</b></span><span>المحصّل <b>${R3(tot-rem)}</b></span><span class="${rem?'due':'fine'}">المتبقي ${R3(rem)}</span>${prev?`<span class="due">مستحق سابق ${R3(prev)}</span>`:''}${adv?`<span class="fine">مقدّم ${R3(adv)}</span>`:''}</div></section>`}
-function alertBar(c){const L=[];c.students.filter(s=>!s.arch).forEach(s=>{const a=alloc(c,s,'9999-12-31');if(a.due>0){const lp=lastPay(c,s);L.push({s,due:a.due,days:lp?Math.floor((Date.now()-new Date(lp.date+'T12:00:00'))/864e5):null})}});
+function alertBar(c){const L=[];c.students.forEach(s=>{const a=alloc(c,s,'9999-12-31');if(a.due>0){const lp=lastPay(c,s);L.push({s,due:a.due,days:lp?Math.floor((Date.now()-new Date(lp.date+'T12:00:00'))/864e5):null})}});
  if(!L.length)return'';
- return`<button class="alertb" data-a="dues"><b>⏰ مستحقات: ${R3(L.reduce((x,y)=>x+y.due,0))} ر.ع</b><span>${L.slice(0,3).map(x=>esc(x.s.name)+' '+x.due+(x.days!=null&&x.days>=30?' (منذ '+x.days+' يومًا)':'')).join(' · ')}${L.length>3?' …':''}</span></button>`}
+ return`<button class="alertb" data-a="dues"><b>⏰ مستحقات: ${R3(L.reduce((x,y)=>x+y.due,0))} ر.ع</b><span>${L.slice(0,3).map(x=>esc(x.s.name)+(x.s.arch?' (مؤرشف)':'')+' '+x.due+(x.days!=null&&x.days>=30?' (منذ '+x.days+' يومًا)':'')).join(' · ')}${L.length>3?' …':''}</span></button>`}
 function invoice(c,s){
  const owner=S.owner||'خالد البادي';
  const cm=today().slice(0,7),months=[...new Set([...c.dates.map(d=>d.slice(0,7)),cm])].sort().reverse();
@@ -609,7 +609,7 @@ async function fsInit(){const fs=CP('Filesystem');if(!fs)return;
   }
  }catch(e){}}
 let schT=null;function schedDeb(){clearTimeout(schT);schT=setTimeout(schedNotifs,4000)}
-function overdueList(){const L=[];TC().forEach(c=>c.students.filter(s=>!s.arch).forEach(s=>{const a=alloc(c,s,'9999-12-31'),f=a.rows.find(r=>r.rem>0);if(f&&(Date.now()-new Date(f.d+'T12:00:00'))/864e5>=7)L.push({s,due:a.due})}));return L}
+function overdueList(){const L=[];TC().forEach(c=>c.students.forEach(s=>{const a=alloc(c,s,'9999-12-31'),f=a.rows.find(r=>r.rem>0);if(f&&(Date.now()-new Date(f.d+'T12:00:00'))/864e5>=7)L.push({s,due:a.due})}));return L}
 async function schedNotifs(){const ln=CP('LocalNotifications');if(!ln||!S.notif||!S.notif.on)return;
  try{
   const p=await ln.checkPermissions();if(p.display!=='granted')return;
@@ -637,7 +637,7 @@ function adjModal(c,s,back){back=back||(()=>{});modal('رسوم / خصم — '+e
 const ADJROW=(i,s)=>'<div class="r"><span class="n">'+(i.amt<0?'🏷️ خصم':'➕ رسوم')+' · '+fd(i.d)+(i.txt?' · '+esc(i.txt):'')+'</span><b class="'+(i.amt<0?'fine':'due')+'">'+(i.amt<0?'-':'+')+Math.abs(i.amt)+' ر.ع</b><button class="x" data-a="deladj" data-s="'+s.id+'" data-p="'+i.id+'">🗑</button></div>';
 // ---------- family invoice ----------
 const famKey=s=>(s.fam||'').trim().toLowerCase();
-function famMembers(fk){const L=[];if(!fk)return L;TC().forEach(c=>c.students.forEach(s=>{if(!s.arch&&famKey(s)===fk)L.push({c,s})}));return L}
+function famMembers(fk){const L=[];if(!fk)return L;TC().forEach(c=>c.students.forEach(s=>{if(famKey(s)===fk&&(!s.arch||alloc(c,s,'9999-12-31').due>0))L.push({c,s})}));return L}
 function unpaidOf(c,s,exp){const td=today(),end=exp==='all'?'9999-12-31':exp==='m'?td.slice(0,7)+'-31':td;const a=alloc(c,s,end,exp!=='0'),f=a.rows.find(r=>r.rem>0||r.exp);return{rows:f?a.rows.filter(r=>r.d>=f.d):[],due:R3(a.rows.reduce((x,r)=>x+r.rem,0)),adv:a.adv}}
 function famModal(fk){
  const mem=famMembers(fk);if(!mem.length)return;
@@ -680,10 +680,10 @@ function famModal(fk){
  const refresh=()=>{cur=build($('f8').value);$('ivb').innerHTML=cur.html;$('f1').value=cur.txt};
  $('f8').onchange=refresh;refresh();
 }
-function duesModal(){const L=[];TC().forEach(c=>c.students.filter(s=>!s.arch).forEach(s=>{const a=alloc(c,s,'9999-12-31');if(a.due>0)L.push({c,s,due:a.due})}));L.sort((x,y)=>y.due-x.due);
+function duesModal(){const L=[];TC().forEach(c=>c.students.forEach(s=>{const a=alloc(c,s,'9999-12-31');if(a.due>0)L.push({c,s,due:a.due})}));L.sort((x,y)=>y.due-x.due);
  const fams={};L.forEach(x=>{const k=famKey(x.s);if(k&&famMembers(k).length>1){fams[k]=fams[k]||{name:x.s.fam.trim(),due:0,n:0};fams[k].due=R3(fams[k].due+x.due);fams[k].n++}});
  const tot=R3(L.reduce((x,y)=>x+y.due,0));
- modal('فواتير المستحقين',L.length?'<p>الإجمالي المستحق: <b class="due">'+tot+' ر.ع</b> · '+(L.length===1?'طالب واحد':L.length===2?'طالبان':L.length+(L.length<=10?' طلاب':' طالبًا'))+'</p>'+Object.keys(fams).map(k=>'<div class="r"><i class="av a5">👪</i><span class="n">عائلة '+esc(fams[k].name)+'<br><span class="tag">'+fams[k].n+' طلاب</span></span><b class="due">'+fams[k].due+' ر.ع</b><button class="dsm" data-a="famx" data-f="'+encodeURIComponent(k)+'">فاتورة العائلة</button></div>').join('')+L.map(x=>'<div class="r">'+av(x.s.name)+'<span class="n">'+esc(x.s.name)+'<br><span class="tag">'+esc(x.c.name)+'</span></span><b class="due">'+x.due+' ر.ع</b><button class="dsm" data-a="invx" data-c="'+x.c.id+'" data-s="'+x.s.id+'">فاتورة</button></div>').join(''):'<p class="empty" style="padding:16px">لا توجد مستحقات حاليًا 🎉</p>',[{t:'إغلاق',c:'alt'}]);}
+ modal('فواتير المستحقين',L.length?'<p>الإجمالي المستحق: <b class="due">'+tot+' ر.ع</b> · '+(L.length===1?'طالب واحد':L.length===2?'طالبان':L.length+(L.length<=10?' طلاب':' طالبًا'))+'</p>'+Object.keys(fams).map(k=>'<div class="r"><i class="av a5">👪</i><span class="n">عائلة '+esc(fams[k].name)+'<br><span class="tag">'+fams[k].n+' طلاب</span></span><b class="due">'+fams[k].due+' ر.ع</b><button class="dsm" data-a="famx" data-f="'+encodeURIComponent(k)+'">فاتورة العائلة</button></div>').join('')+L.map(x=>'<div class="r">'+av(x.s.name)+'<span class="n">'+esc(x.s.name)+(x.s.arch?' <i class="bd">مؤرشف</i>':'')+'<br><span class="tag">'+esc(x.c.name)+'</span></span><b class="due">'+x.due+' ر.ع</b><button class="dsm" data-a="invx" data-c="'+x.c.id+'" data-s="'+x.s.id+'">فاتورة</button></div>').join(''):'<p class="empty" style="padding:16px">لا توجد مستحقات حاليًا 🎉</p>',[{t:'إغلاق',c:'alt'}]);}
 function menuModal(title,items){modal(title,'<div class="list">'+items.map(i=>'<button class="mi '+(i.red?'rd':'')+'" data-a="'+i.a+'"'+(i.d?' data-d="'+i.d+'"':'')+(i.s?' data-s="'+i.s+'"':'')+'>'+i.t+'</button>').join('')+'</div>',[{t:'إغلاق',c:'alt'}])}
 function termsModal(){
  modal('الفصول الدراسية','<div class="list">'+S.terms.map(x=>'<button class="mi '+(x.id===S.term?'cur':'')+'" data-a="termsw" data-t="'+x.id+'">'+(x.id===S.term?'✓ ':'')+esc(x.name)+'</button>').join('')+'</div><p class="tag" style="margin-top:8px">كل فصل مستقل بصفوفه وحصصه ودفعاته، ويمكنك الرجوع لأي فصل سابق في أي وقت.</p>',[{t:'+ فصل جديد',f:()=>{newTermModal()}},{t:'تسمية الفصل الحالي',c:'alt',f:()=>{renTerm()}},{t:'إغلاق',c:'alt'}]);}
